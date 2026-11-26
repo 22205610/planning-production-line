@@ -5,12 +5,14 @@ import {
   CalendarRangeIcon,
   CheckIcon,
   ClipboardListIcon,
+  PlayIcon,
   GaugeIcon,
   SparklesIcon,
   TrendingUpIcon,
 } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { Suspense } from "react";
+import { AccountDeletedToast } from "@/components/marketing/account-deleted-toast";
+import { SiteFooter, SiteHeader } from "@/components/marketing/site-chrome";
 import { Button } from "@/components/ui/button";
 
 /*
@@ -87,6 +89,9 @@ const METHODS = [
 export default function LandingPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-card">
+      <Suspense fallback={null}>
+        <AccountDeletedToast />
+      </Suspense>
       <SiteHeader />
       <main className="flex-1">
         <Hero />
@@ -97,32 +102,6 @@ export default function LandingPage() {
       </main>
       <SiteFooter />
     </div>
-  );
-}
-
-function SiteHeader() {
-  return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/85 backdrop-blur supports-[backdrop-filter]:bg-card/70">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="rounded-md" aria-label="LinePlan home">
-          <Logo />
-        </Link>
-        <nav aria-label="Sections" className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
-          <a href="#features" className="hover:text-foreground">Features</a>
-          <a href="#how-it-works" className="hover:text-foreground">How it works</a>
-          <a href="#methods" className="hover:text-foreground">Methods</a>
-        </nav>
-        <div className="ml-auto flex items-center gap-1.5">
-          <ThemeToggle />
-          <Button asChild variant="ghost" className="hidden h-9 sm:inline-flex">
-            <Link href="/login">Sign in</Link>
-          </Button>
-          <Button asChild className="h-9 px-3.5">
-            <Link href="/register">Create account</Link>
-          </Button>
-        </div>
-      </div>
-    </header>
   );
 }
 
@@ -150,7 +129,9 @@ function Hero() {
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="h-11 px-5 text-[15px]">
-              <Link href="/login">Sign in</Link>
+              <Link href="/demo">
+                <PlayIcon /> Try the demo
+              </Link>
             </Button>
           </div>
           <ul className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
@@ -392,25 +373,21 @@ function CallToAction() {
           <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
             Set up your planning workspace
           </h2>
-          <p>Create an account and add your first product. Your data stays private to your account.</p>
+          <p>Explore the demo factory first, or create an account and add your own products. Your data stays private to your account.</p>
         </div>
-        <Button asChild size="lg" className="h-11 bg-sidebar-primary px-5 text-[15px] text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
-          <Link href="/register">
-            Create free account <ArrowRightIcon />
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild size="lg" className="h-11 bg-sidebar-primary px-5 text-[15px] text-sidebar-primary-foreground hover:bg-sidebar-primary/90">
+            <Link href="/register">
+              Create free account <ArrowRightIcon />
+            </Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="h-11 border-sidebar-border bg-transparent px-5 text-[15px] text-white hover:bg-white/10 hover:text-white">
+            <Link href="/demo">
+              <PlayIcon /> Try the demo
+            </Link>
+          </Button>
+        </div>
       </div>
     </section>
-  );
-}
-
-function SiteFooter() {
-  return (
-    <footer className="border-t border-border bg-card">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <Logo subtitle />
-        <p>Planning of Production Lines · Capstone project, Cyprus International University</p>
-      </div>
-    </footer>
   );
 }

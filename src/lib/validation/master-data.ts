@@ -184,6 +184,7 @@ export const settingsSchema = z.object({
   holding_cost_basis: z.enum(["ending", "average"]),
   eoq_rounding: z.enum(["up", "nearest"]),
   eoq_use_multiples: z.boolean(),
+  eoq_cap_at_capacity: z.boolean(),
   default_service_level: percentAsFraction({ label: "the service level", min: 50, exclusiveMin: true, max: 100, exclusiveMax: true }),
   forecast_holdout_share: percentAsFraction({ label: "the test share", min: 10, max: 50, decimals: 1 }),
 });

@@ -4,22 +4,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ACCOUNT_ITEMS, NAVIGATION, hrefFor, type NavItem } from "@/config/navigation";
 import { cn } from "@/lib/utils";
+import { useAppHref, useWorkspace } from "./workspace";
 
-function isActive(pathname: string, item: NavItem) {
-  const href = hrefFor(item);
+function isActive(pathname: string, href: string, item: NavItem) {
   return item.slug === "" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const toHref = useAppHref();
+  const { readOnly } = useWorkspace();
 
   const renderItem = (item: NavItem) => {
-    const active = isActive(pathname, item);
+    const href = toHref(hrefFor(item));
+    const active = isActive(pathname, href, item);
     const Icon = item.icon;
     return (
       <li key={item.slug}>
         <Link
-          href={hrefFor(item)}
+          href={href}
           onClick={onNavigate}
           aria-current={active ? "page" : undefined}
           className={cn(
@@ -52,9 +55,11 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           <ul className="grid gap-0.5">{group.items.map(renderItem)}</ul>
         </div>
       ))}
-      <div className="grid gap-1 border-t border-sidebar-border pt-4">
-        <ul className="grid gap-0.5">{ACCOUNT_ITEMS.map(renderItem)}</ul>
-      </div>
+      {readOnly ? null : (
+        <div className="grid gap-1 border-t border-sidebar-border pt-4">
+          <ul className="grid gap-0.5">{ACCOUNT_ITEMS.map(renderItem)}</ul>
+        </div>
+      )}
     </nav>
   );
 }

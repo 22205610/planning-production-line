@@ -124,7 +124,8 @@ export function RegisterForm() {
       <SubmitButton pendingText="Creating account…">Create account</SubmitButton>
 
       <p className="text-center text-xs text-muted-foreground">
-        Your data stays private to your account. Nobody else can see your products, plans or orders.
+        Your data stays private to your account. Nobody else can see your products, plans or orders. See the{" "}
+        <Link href="/privacy" className="underline underline-offset-2">privacy notice</Link>.
       </p>
     </form>
   );

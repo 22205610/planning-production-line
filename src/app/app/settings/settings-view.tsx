@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { clearWorkspace, saveProfile, saveSettings } from "@/lib/actions/master-data";
+import { clearWorkspace, deleteAccount, saveProfile, saveSettings } from "@/lib/actions/master-data";
 import type { CurrentUser } from "@/lib/auth/dal";
 import type { Settings } from "@/lib/types";
 
@@ -50,6 +50,8 @@ function Choice({
 export function SettingsView({ user, settings }: { user: CurrentUser; settings: Settings }) {
   const [confirmText, setConfirmText] = useState("");
   const [clearing, startClear] = useTransition();
+  const [deleteText, setDeleteText] = useState("");
+  const [deleting, startDelete] = useTransition();
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -104,6 +106,16 @@ export function SettingsView({ user, settings }: { user: CurrentUser; settings: 
                         <span className="text-sm font-medium">Order multiples of Q* when the net requirement is larger</span>
                         <span className="text-[13px] text-muted-foreground">
                           On: order the smallest multiple of Q* that covers the requirement (fixed order quantity). Off: order max(Q*, net requirement).
+                        </span>
+                      </span>
+                    </label>
+                    <label htmlFor="eoq_cap_at_capacity" className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3">
+                      <Switch id="eoq_cap_at_capacity" name="eoq_cap_at_capacity" defaultChecked={settings.eoq_cap_at_capacity} className="mt-0.5" />
+                      <span className="grid gap-0.5">
+                        <span className="text-sm font-medium">Cap EOQ orders at the weekly capacity</span>
+                        <span className="text-[13px] text-muted-foreground">
+                          On: an EOQ order larger than the product&apos;s weekly capacity is cut to the capacity, but never below that week&apos;s net
+                          requirement (cutting further would cause a shortage). Off: orders stay at Q* and weeks above capacity are flagged.
                         </span>
                       </span>
                     </label>
@@ -176,6 +188,41 @@ export function SettingsView({ user, settings }: { user: CurrentUser; settings: 
             {clearing ? <Loader2Icon className="animate-spin" /> : null}
             Delete all workspace data
           </Button>
+        </SectionCard>
+
+        <SectionCard
+          title={
+            <span className="flex items-center gap-2 text-destructive">
+              <TriangleAlertIcon className="size-4" /> Delete account
+            </span>
+          }
+          description="Permanently deletes your account and every piece of data in it. This cannot be undone."
+          className="border-destructive/30"
+          bodyClassName="grid gap-3 p-4"
+        >
+          <div className="grid gap-1.5">
+            <Label htmlFor="confirm-delete" className="text-[13px] font-normal text-muted-foreground">
+              Type your email <span className="font-mono font-semibold text-foreground">{user.email}</span> to confirm
+            </Label>
+            <Input id="confirm-delete" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} className="h-9 bg-card font-mono" autoComplete="off" />
+          </div>
+          <Button
+            variant="destructive"
+            className="h-9 w-fit"
+            disabled={deleteText.trim().toLowerCase() !== user.email.toLowerCase() || deleting}
+            onClick={() =>
+              startDelete(async () => {
+                const result = await deleteAccount(deleteText);
+                if (result?.status === "error") toast.error(result.message);
+              })
+            }
+          >
+            {deleting ? <Loader2Icon className="animate-spin" /> : null}
+            Delete my account
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            See the <a href="/privacy" className="underline underline-offset-2">privacy notice</a> for what is stored.
+          </p>
         </SectionCard>
       </div>
     </div>

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { IDLE, type ActionState } from "@/lib/actions/result";
 import { cn } from "@/lib/utils";
+import { useReadOnlyGuard } from "@/components/app/workspace";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -85,6 +86,7 @@ function FormBody({
 }) {
   const [state, formAction, pending] = useActionState(action, IDLE);
   const handled = useRef<number | undefined>(undefined);
+  const blocked = useReadOnlyGuard();
 
   useEffect(() => {
     if (state.status === "success" && state.successKey !== handled.current) {
@@ -101,6 +103,7 @@ function FormBody({
       onSubmit={(event) => {
         // Submit manually so React does not reset the fields after the action returns.
         event.preventDefault();
+        if (blocked()) return;
         const data = new FormData(event.currentTarget);
         startTransition(() => formAction(data));
       }}

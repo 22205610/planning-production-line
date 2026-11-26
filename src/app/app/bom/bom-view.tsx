@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink as Link } from "@/components/app/workspace";
 import { ArrowUpRightIcon, NetworkIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/data/confirm-dialog";

@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
@@ -258,12 +259,21 @@ export async function saveSettings(_prev: ActionState, formData: FormData): Prom
       "forecast_holdout_share",
     ]),
     eoq_use_multiples: formData.get("eoq_use_multiples") === "on",
+    eoq_cap_at_capacity: formData.get("eoq_cap_at_capacity") === "on",
   });
   if (!parsed.success) return validationFailed(parsed.error);
 
   const supabase = await createClient();
   const { error } = await supabase.from("settings").update(parsed.data).eq("user_id", user.id).select("user_id").single();
-  if (error) return { status: "error", message: dbErrorMessage(error) };
+  if (error) {
+    if (error.message.includes("eoq_cap_at_capacity")) {
+      return {
+        status: "error",
+        message: "The database needs a small update before this setting can be saved. Run the SQL file supabase/migrations/20261127000000_eoq_cap_and_account_deletion.sql in Supabase.",
+      };
+    }
+    return { status: "error", message: dbErrorMessage(error) };
+  }
   refresh();
   return ok("Planning settings saved.");
 }
@@ -361,4 +371,26 @@ export async function clearWorkspace(confirmation: string): Promise<ActionState>
   }
   refresh();
   return ok("Workspace cleared. Your account and settings are unchanged.");
+}
+
+/** GDPR: deletes the signed-in user's account and all of their data (see migration 20261127). */
+export async function deleteAccount(confirmation: string): Promise<ActionState> {
+  const user = await requireUser();
+  if (confirmation.trim().toLowerCase() !== user.email.toLowerCase()) {
+    return { status: "error", message: "Type your email address exactly to confirm." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) {
+    if (error.code === "PGRST202" || error.message.includes("delete_my_account")) {
+      return {
+        status: "error",
+        message: "Account deletion is not set up in the database yet. Run supabase/migrations/20261127000000_eoq_cap_and_account_deletion.sql in Supabase.",
+      };
+    }
+    return { status: "error", message: dbErrorMessage(error) };
+  }
+  // The user no longer exists; clear the session cookies in this browser.
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/?account=deleted");
 }

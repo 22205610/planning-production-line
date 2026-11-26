@@ -97,3 +97,32 @@ describe("smart insights on the sample factory", () => {
     }
   });
 });
+
+import { buildDemoWorkspace } from "@/lib/demo-data";
+import { measuredCycleTime, orderProgress } from "../shop-floor";
+
+describe("public demo workspace", () => {
+  for (const day of [Date.UTC(2026, 10, 26), Date.UTC(2027, 3, 14), Date.UTC(2027, 8, 30)]) {
+    it(`is consistent and plans cleanly on ${new Date(day).toISOString().slice(0, 10)}`, () => {
+      const demo = buildDemoWorkspace(new Date(day));
+      const plan = buildPlan(demo.planning, { horizon: 12, topMethod: "CHEAPEST", componentMethod: "L4L", fprPeriods: 3 });
+      expect(plan.mrpError).toBeNull();
+      expect(plan.mrp.filter((r) => r.result.pastDue.length > 0).map((r) => r.item.code)).toEqual([]);
+      // Order accounting holds for every demo order
+      for (const o of demo.orders) {
+        const p = orderProgress(o.units_required, o.expected_scrap_rate, demo.batches.filter((b) => b.order_id === o.id));
+        expect(p.inQueue + p.inProduction + p.finished + p.scrapped).toBe(p.unitsToStart);
+        expect(o.units_to_start).toBe(p.unitsToStart);
+      }
+      // The completed order really produced at least what was required
+      const done = demo.orders.find((o) => o.status === "completed")!;
+      expect(orderProgress(done.units_required, done.expected_scrap_rate, demo.batches.filter((b) => b.order_id === done.id)).finished).toBeGreaterThanOrEqual(done.units_required);
+      // Measured cycle times stay within 10% of the standard ones
+      for (const o of demo.orders) {
+        const measured = measuredCycleTime(demo.batches.filter((b) => b.order_id === o.id));
+        const standard = demo.planning.routings.find((r) => r.product_id === o.product_id && r.work_station_id === o.work_station_id)!.standard_cycle_time_min;
+        if (measured !== null) expect(Math.abs(measured - standard) / standard).toBeLessThan(0.1);
+      }
+    });
+  }
+});

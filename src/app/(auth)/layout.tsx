@@ -92,8 +92,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </figure>
           </div>
 
-          <p className="text-xs">
-            Planning of Production Lines · Capstone project, Cyprus International University
+          <p className="flex gap-4 text-xs">
+            <span>© 2026 LinePlan</span>
+            <Link href="/privacy" className="hover:text-white">Privacy</Link>
+            <Link href="/demo" className="hover:text-white">Try the demo</Link>
           </p>
         </div>
       </aside>

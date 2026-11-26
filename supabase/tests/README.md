@@ -12,6 +12,8 @@
 | T6 | A user cannot see or change another user's rows, or create rows in their name |
 | T7 | A user cannot link to another user's product, even when they know its id |
 | T8 | Anonymous visitors have no access to any table |
+| T9 | Deleting your account removes you and all your data, and nothing of anyone else |
+| T10 | Anonymous visitors cannot call account deletion |
 
 Run against a throwaway local Postgres (never against the live project):
 
@@ -19,7 +21,9 @@ Run against a throwaway local Postgres (never against the live project):
 createdb lineplan_test
 psql -d lineplan_test -f supabase/tests/auth-stub.sql
 psql -d lineplan_test -f supabase/migrations/20261126000000_initial_schema.sql
+psql -d lineplan_test -f supabase/migrations/20261127000000_eoq_cap_and_account_deletion.sql
 psql -d lineplan_test -v ON_ERROR_STOP=1 -f supabase/tests/schema.test.sql
+psql -d lineplan_test -v ON_ERROR_STOP=1 -f supabase/tests/account-deletion.test.sql
 ```
 
 Every test prints `PASS`; any failure stops the run with an error.

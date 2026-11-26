@@ -61,6 +61,8 @@ export type Settings = {
   holding_cost_basis: "ending" | "average";
   eoq_rounding: "up" | "nearest";
   eoq_use_multiples: boolean;
+  /** Cap EOQ orders at the product's weekly capacity (never below the net requirement). */
+  eoq_cap_at_capacity: boolean;
   default_service_level: number;
   forecast_holdout_share: number;
 };
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: Settings = {
   holding_cost_basis: "ending",
   eoq_rounding: "up",
   eoq_use_multiples: true,
+  eoq_cap_at_capacity: false,
   default_service_level: 0.95,
   forecast_holdout_share: 0.25,
 };

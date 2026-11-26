@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { FormMessage } from "@/components/forms/form-message";
 import { Button } from "@/components/ui/button";
 import { IDLE, type ActionState } from "@/lib/actions/result";
+import { useReadOnlyGuard } from "@/components/app/workspace";
 
 type Action = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
@@ -23,6 +24,7 @@ export function ActionForm({
 }) {
   const [state, formAction, pending] = useActionState(action, IDLE);
   const handled = useRef<number | undefined>(undefined);
+  const blocked = useReadOnlyGuard();
 
   useEffect(() => {
     if (state.status === "success" && state.successKey !== handled.current) {
@@ -37,6 +39,7 @@ export function ActionForm({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (blocked()) return;
         const data = new FormData(event.currentTarget);
         startTransition(() => formAction(data));
       }}

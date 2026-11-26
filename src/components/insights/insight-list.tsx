@@ -1,4 +1,6 @@
-import Link from "next/link";
+"use client";
+
+import { AppLink as Link } from "@/components/app/workspace";
 import { ArrowRightIcon, CircleAlertIcon, CoinsIcon, InfoIcon, TriangleAlertIcon } from "lucide-react";
 import type { Insight, Severity } from "@/lib/planning/advisor";
 import { cn } from "@/lib/utils";

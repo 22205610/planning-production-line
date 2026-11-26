@@ -78,7 +78,7 @@ describe("EOQ", () => {
   it("computes Q* = √(2DS/H) exactly", () => {
     // D = 1,090 / 8 × 52 = 7,085 → 2 × 7,085 × 180 / 78 = 32,700 → Q* = 180.83
     const r = planLotSizing({ ...base, method: "EOQ" });
-    expect(r.eoq).toEqual({ annualDemand: 7085, qStar: 180.8314, orderQuantity: 181 });
+    expect(r.eoq).toEqual({ annualDemand: 7085, qStar: 180.8314, orderQuantity: 181, cappedOrders: 0 });
     expect(economicOrderQuantity(1000, 50, 10).toNumber()).toBe(100); // √(2·1000·50/10) = √10,000
   });
 
@@ -254,6 +254,44 @@ describe("properties (random inputs)", () => {
         for (const p of l4l.periods) if (p.plannedReceipt > 0) expect(p.projectedOnHand).toBe(input.safetyStock);
       }),
       { numRuns: 400 },
+    );
+  });
+});
+
+describe("EOQ capped at capacity (report section 2.2.2)", () => {
+  it("cuts orders to the weekly capacity but never below the net requirement", () => {
+    // Q = 181; capacity 150. Week 1 NR = 100 → 150 (capped); week 2: OH 70 − 135 → NR 85 → 150 …
+    const r = planLotSizing({ ...base, method: "EOQ", weeklyCapacity: 150, eoq: { rounding: "up", useMultiples: true, capAtCapacity: true } });
+    expect(r.periods.every((p) => p.plannedReceipt <= 150 || p.plannedReceipt === p.netRequirement)).toBe(true);
+    expect(r.periods[0].plannedReceipt).toBe(150);
+    expect(r.eoq!.cappedOrders).toBeGreaterThan(0);
+    expect(r.notes.join(" ")).toMatch(/capped at the weekly capacity of 150/);
+    // A week that needs more than capacity still gets its full net requirement
+    const big = planLotSizing({ ...base, method: "EOQ", grossRequirements: [300], weeklyCapacity: 150, eoq: { rounding: "up", useMultiples: true, capAtCapacity: true, annualDemand: 7085 } });
+    expect(big.periods[0].plannedReceipt).toBe(280); // NR = 300 + 20 − 40
+    expect(big.periods[0].overCapacity).toBe(true);
+  });
+
+  it("changes nothing when switched off or when there is no capacity", () => {
+    const off = planLotSizing({ ...base, method: "EOQ", weeklyCapacity: 150, eoq: { rounding: "up", useMultiples: true, capAtCapacity: false } });
+    expect(off.periods[0].plannedReceipt).toBe(181);
+    const none = planLotSizing({ ...base, method: "EOQ", weeklyCapacity: null, eoq: { rounding: "up", useMultiples: true, capAtCapacity: true } });
+    expect(none.periods.map((p) => p.plannedReceipt)).toEqual([181, 181, 0, 181, 181, 181, 181, 0]);
+  });
+
+  it("keeps every plan valid for random inputs", () => {
+    fc.assert(
+      fc.property(inputArb, fc.integer({ min: 1, max: 400 }), (arb, cap) => {
+        const r = planLotSizing({ ...base, ...arb, method: "EOQ", weeklyCapacity: cap, unitCost: 10, eoq: { rounding: "up", useMultiples: true, capAtCapacity: true } });
+        let prev = arb.openingStock;
+        for (const p of r.periods) {
+          expect(p.plannedReceipt).toBeGreaterThanOrEqual(p.netRequirement);
+          expect(p.plannedReceipt).toBeLessThanOrEqual(Math.max(p.netRequirement, cap, 0) || 0);
+          expect(p.projectedOnHand).toBe(prev + p.scheduledReceipt + p.plannedReceipt - p.grossRequirement);
+          prev = p.projectedOnHand;
+        }
+      }),
+      { numRuns: 300 },
     );
   });
 });

@@ -11,7 +11,8 @@ import { D, dec, toNumber, type Dec } from "./decimal";
  *
  * Methods decide the planned receipt POR_t whenever NR_t > 0:
  *   L4L  POR_t = NR_t
- *   EOQ  Q* = √(2DS ÷ H); POR_t = smallest multiple of Q that covers NR_t (or max(Q, NR_t))
+ *   EOQ  Q* = √(2DS ÷ H); POR_t = smallest multiple of Q that covers NR_t (or max(Q, NR_t));
+ *        optionally capped at the weekly capacity, but never below NR_t
  *   FPR  POR_t covers the net requirements of weeks t … t+P−1
  *   SM   Silver-Meal: extend coverage while the average cost per week keeps falling
  *   WW   Wagner-Whitin: dynamic programming, minimum setup + holding cost (optimal)
@@ -57,6 +58,11 @@ export type LotSizingInput = {
   eoq?: {
     rounding: "up" | "nearest";
     useMultiples: boolean;
+    /**
+     * Cap each EOQ order at the weekly capacity (project report, section 2.2.2).
+     * An order is never cut below the week's net requirement, because that would cause a shortage.
+     */
+    capAtCapacity?: boolean;
     /** D per year. Default: average weekly gross requirement × weeks per year. */
     annualDemand?: number;
   };
@@ -91,7 +97,7 @@ export type LotSizingResult = {
   };
   /** Holding cost per unit per week used in the calculation (H ÷ weeks per year). */
   holdingCostPerWeek: number;
-  eoq?: { annualDemand: number; qStar: number; orderQuantity: number };
+  eoq?: { annualDemand: number; qStar: number; orderQuantity: number; cappedOrders: number };
   notes: string[];
 };
 
@@ -272,7 +278,7 @@ export function planLotSizing(input: LotSizingInput): LotSizingResult {
     orderQuantity = (rounding === "up" ? qStar.ceil() : qStar.toDecimalPlaces(0, D.ROUND_HALF_UP)).toNumber();
     if (qStar.gt(0) && orderQuantity < 1) orderQuantity = 1;
     if (orderQuantity === 0) notes.push("Q* is 0 (no demand or no setup cost), so orders equal the net requirement.");
-    eoqInfo = { annualDemand, qStar: toNumber(qStar, 4), orderQuantity };
+    eoqInfo = { annualDemand, qStar: toNumber(qStar, 4), orderQuantity, cappedOrders: 0 };
   }
 
   const periods: LotSizingPeriod[] = [];
@@ -291,6 +297,13 @@ export function planLotSizing(input: LotSizingInput): LotSizingResult {
       if (orderQuantity <= 0) receipt = netRequirement;
       else if (input.eoq?.useMultiples ?? true) receipt = Math.ceil(netRequirement / orderQuantity) * orderQuantity;
       else receipt = Math.max(orderQuantity, netRequirement);
+      if (input.eoq?.capAtCapacity && input.weeklyCapacity !== null && receipt > input.weeklyCapacity) {
+        const capped = Math.max(netRequirement, input.weeklyCapacity);
+        if (capped < receipt) {
+          receipt = capped;
+          eoqInfo!.cappedOrders++;
+        }
+      }
     }
     if (receipt < netRequirement) {
       // Cannot happen with the methods above; guards against future changes.
@@ -313,6 +326,10 @@ export function planLotSizing(input: LotSizingInput): LotSizingResult {
       projectedOnHand: onHand,
       overCapacity: false,
     });
+  }
+
+  if (eoqInfo && eoqInfo.cappedOrders > 0) {
+    notes.push(`${eoqInfo.cappedOrders} EOQ order${eoqInfo.cappedOrders > 1 ? "s were" : " was"} capped at the weekly capacity of ${input.weeklyCapacity}.`);
   }
 
   // Offset by lead time.

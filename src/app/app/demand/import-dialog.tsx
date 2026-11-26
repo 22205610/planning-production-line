@@ -14,6 +14,7 @@ import { formatNumber } from "@/lib/format";
 import { DEMAND_TEMPLATE_CSV, parseDemandRows, type Cell, type ParseResult } from "@/lib/import/demand-import";
 import type { DemandPoint, Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useReadOnlyGuard } from "@/components/app/workspace";
 
 async function readTable(file: File): Promise<Cell[][]> {
   const name = file.name.toLowerCase();
@@ -50,6 +51,7 @@ export function ImportDemandDialog({
   const [reading, setReading] = useState(false);
   const [pending, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
+  const blocked = useReadOnlyGuard();
 
   const existingKeys = useMemo(() => new Set(existing.map((d) => `${d.product_id}|${d.period_start}`)), [existing]);
 
@@ -91,6 +93,7 @@ export function ImportDemandDialog({
   };
 
   const runImport = () =>
+    !blocked() &&
     startTransition(async () => {
       const response = await importDemand(
         valid.map((r) => ({ product_id: r.productId!, period_start: r.week!, quantity: r.quantity! })),

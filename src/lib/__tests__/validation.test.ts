@@ -58,6 +58,7 @@ describe("validation", () => {
       holding_cost_basis: "ending",
       eoq_rounding: "up",
       eoq_use_multiples: true,
+      eoq_cap_at_capacity: false,
       default_service_level: "95",
       forecast_holdout_share: "25",
     });

@@ -114,7 +114,7 @@ export function lotSizingInputFor(
     holdingBasis: settings.holding_cost_basis,
     method,
     fprPeriods,
-    eoq: { rounding: settings.eoq_rounding, useMultiples: settings.eoq_use_multiples },
+    eoq: { rounding: settings.eoq_rounding, useMultiples: settings.eoq_use_multiples, capAtCapacity: settings.eoq_cap_at_capacity },
   };
 }
 
@@ -180,7 +180,7 @@ export function buildPlan(
       horizon: options.horizon,
       weeksPerYear: data.settings.weeks_per_year,
       holdingBasis: data.settings.holding_cost_basis,
-      eoq: { rounding: data.settings.eoq_rounding, useMultiples: data.settings.eoq_use_multiples },
+      eoq: { rounding: data.settings.eoq_rounding, useMultiples: data.settings.eoq_use_multiples, capAtCapacity: data.settings.eoq_cap_at_capacity },
     }).records;
   } catch (error) {
     if (error instanceof LotSizingInputError) mrpError = error.message;

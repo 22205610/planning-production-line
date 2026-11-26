@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink as Link } from "@/components/app/workspace";
 import { useMemo, useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { SectionCard } from "@/components/data/section-card";
@@ -163,6 +163,13 @@ export function ScheduleView({ data }: { data: PlanningData }) {
                 substituted={`√(2 × ${formatNumber(r.eoq.annualDemand, 2)} × ${product.setup_cost} ÷ ${product.holding_cost_year}) = ${formatNumber(r.eoq.qStar, 2)}`}
                 result={`${formatNumber(r.eoq.orderQuantity)} ${product.unit} (${data.settings.eoq_rounding === "up" ? "rounded up" : "rounded"}${data.settings.eoq_use_multiples ? ", multiples when a week needs more" : ""})`}
               />
+            ) : null}
+            {method === "EOQ" && r.eoq && data.settings.eoq_cap_at_capacity ? (
+              <p>
+                Orders are capped at the weekly capacity
+                {product.weekly_capacity ? ` of ${formatNumber(product.weekly_capacity)}` : " (this product has no capacity limit, so nothing is capped)"}, but never below the
+                week&apos;s net requirement. {r.eoq.cappedOrders > 0 ? `${r.eoq.cappedOrders} order${r.eoq.cappedOrders > 1 ? "s were" : " was"} capped.` : "No order needed capping."}
+              </p>
             ) : null}
             {method === "FPR" ? <p>Each order covers the net requirements of {fpr} consecutive weeks, starting in a week that needs stock.</p> : null}
             {method === "SM" ? <p>Silver-Meal extends each order to the next week while the average setup + holding cost per week covered keeps falling, and stops at the first increase.</p> : null}

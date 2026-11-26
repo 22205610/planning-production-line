@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink as Link } from "@/components/app/workspace";
 import { ArrowDownToLineIcon, ArrowUpFromLineIcon, PlusIcon, SlidersHorizontalIcon, Trash2Icon, WarehouseIcon } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import { formatDate, formatNumber } from "@/lib/format";
 import { stockPosition, weeklyLedger } from "@/lib/planning/shop-floor";
 import type { InventoryTransactionRow, Product, Reservation } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useReadOnlyGuard } from "@/components/app/workspace";
 
 const TYPE_LABEL = { receipt: "Receipt", issue: "Issue", adjustment: "Adjustment" } as const;
 
@@ -43,6 +44,7 @@ export function InventoryView({
   const [reserving, setReserving] = useState(false);
   const [deleting, setDeleting] = useState<InventoryTransactionRow | null>(null);
   const [toggling, startToggle] = useTransition();
+  const blocked = useReadOnlyGuard();
 
   const positions = useMemo(
     () =>
@@ -227,6 +229,7 @@ export function InventoryView({
                         disabled={toggling}
                         aria-label={r.released ? "Restore reservation" : "Release reservation"}
                         onCheckedChange={(active) =>
+                          !blocked() &&
                           startToggle(async () => {
                             const result = await setReservationReleased(r.id, !active);
                             if (result.status === "success") toast.success(result.message);

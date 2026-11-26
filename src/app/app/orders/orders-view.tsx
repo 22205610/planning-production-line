@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink as Link } from "@/components/app/workspace";
 import { ClipboardListIcon, ListPlusIcon, Loader2Icon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -24,6 +24,7 @@ import { buildPlan, type PlanningData } from "@/lib/planning/model";
 import { finishDate, orderProgress, processingMinutes, qualitySummary } from "@/lib/planning/shop-floor";
 import { ORDER_STATUS_LABEL, type Batch, type OrderStatus, type ProductionOrder } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useReadOnlyGuard } from "@/components/app/workspace";
 
 const STATUS_TONE: Record<OrderStatus, string> = {
   planned: "bg-muted text-muted-foreground",
@@ -532,6 +533,7 @@ function BatchDialog({ open, onOpenChange, batch, order, data }: { open: boolean
 
 function FromPlanDialog({ open, onOpenChange, data }: { open: boolean; onOpenChange: (o: boolean) => void; data: PlanningData }) {
   const [pending, startTransition] = useTransition();
+  const blocked = useReadOnlyGuard();
   const candidates = useMemo(() => {
     if (!open) return [];
     const plan = buildPlan(data, { horizon: 12, topMethod: "CHEAPEST", componentMethod: "L4L", fprPeriods: 3 });
@@ -617,6 +619,7 @@ function FromPlanDialog({ open, onOpenChange, data }: { open: boolean; onOpenCha
             className="h-9"
             disabled={selected.size === 0 || pending}
             onClick={() =>
+              !blocked() &&
               startTransition(async () => {
                 const rows = candidates
                   .filter((c) => selected.has(c.key))

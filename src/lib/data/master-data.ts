@@ -98,15 +98,20 @@ export const getSettings = cache(async (): Promise<Settings> => {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("settings")
-    .select(
-      "currency, weeks_per_year, working_days_per_week, holding_cost_basis, eoq_rounding, eoq_use_multiples, default_service_level, forecast_holdout_share",
-    )
+    .select("*")
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) fail("settings", error);
   if (!data) return DEFAULT_SETTINGS;
   return {
-    ...data,
+    currency: data.currency,
+    weeks_per_year: data.weeks_per_year,
+    working_days_per_week: data.working_days_per_week,
+    holding_cost_basis: data.holding_cost_basis,
+    eoq_rounding: data.eoq_rounding,
+    eoq_use_multiples: data.eoq_use_multiples,
+    // Added by migration 20261127; default until it has been applied.
+    eoq_cap_at_capacity: data.eoq_cap_at_capacity ?? DEFAULT_SETTINGS.eoq_cap_at_capacity,
     default_service_level: toNumber(data.default_service_level),
     forecast_holdout_share: toNumber(data.forecast_holdout_share),
   } as Settings;

@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { ActionState } from "@/lib/actions/result";
+import { useReadOnlyGuard } from "@/components/app/workspace";
 
 /** Asks before a destructive action, runs it, and reports the result. */
 export function ConfirmDialog({
@@ -32,6 +33,7 @@ export function ConfirmDialog({
   onConfirm: () => Promise<ActionState>;
 }) {
   const [pending, startTransition] = useTransition();
+  const blocked = useReadOnlyGuard();
 
   return (
     <AlertDialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -45,7 +47,11 @@ export function ConfirmDialog({
           <Button
             variant="destructive"
             disabled={pending}
-            onClick={() =>
+            onClick={() => {
+              if (blocked()) {
+                onOpenChange(false);
+                return;
+              }
               startTransition(async () => {
                 const result = await onConfirm();
                 if (result.status === "success") {
@@ -54,8 +60,8 @@ export function ConfirmDialog({
                 } else {
                   toast.error(result.message ?? "That did not work. Try again.");
                 }
-              })
-            }
+              });
+            }}
           >
             {pending ? <Loader2Icon className="animate-spin" /> : null}
             {confirmLabel}

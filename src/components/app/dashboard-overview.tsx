@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AppLink as Link } from "@/components/app/workspace";
 import { ArrowRightIcon } from "lucide-react";
 import { useMemo } from "react";
 import { SectionCard } from "@/components/data/section-card";
