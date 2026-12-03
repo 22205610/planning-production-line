@@ -28,7 +28,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                 Plan · Explode · Load · Track
               </p>
               <h2 className="text-3xl leading-tight font-semibold text-white xl:text-4xl">
-                Production plans with numbers you can check.
+                Planning production lines, from forecast to shop floor.
               </h2>
               <p className="text-[15px] leading-relaxed">
                 Forecast demand, compare L4L, EOQ and FPR on cost, explode your bill of

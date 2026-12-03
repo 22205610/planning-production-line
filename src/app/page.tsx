@@ -114,8 +114,7 @@ function Hero() {
             Production planning, MRP and capacity in one workspace
           </p>
           <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl">
-            Plan production lines with numbers you can{" "}
-            <span className="text-brand">check</span>.
+            Planning production lines, <span className="text-brand">from forecast to shop floor</span>.
           </h1>
           <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
             LinePlan turns demand, bills of materials and work-station data into weekly production
@@ -135,7 +134,7 @@ function Hero() {
             </Button>
           </div>
           <ul className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-            {["Private workspace per account", "Textbook methods, tested", "Light and dark mode", "Works on phone and desktop"].map(
+            {["Private workspace per account", "Textbook methods, tested", "Excel and CSV import", "Works on phone and desktop"].map(
               (item) => (
                 <li key={item} className="flex items-center gap-2">
                   <CheckIcon className="size-4 text-success" /> {item}

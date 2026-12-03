@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     template: "%s · LinePlan",
   },
   description:
-    "Plan production lines with numbers you can check: demand forecasting, lot sizing (L4L, EOQ, FPR), MRP explosion, capacity planning and shop-floor tracking.",
+    "Planning production lines from forecast to shop floor: demand forecasting, lot sizing (L4L, EOQ, FPR), MRP explosion, capacity planning and shop-floor tracking.",
   applicationName: "LinePlan",
 };
 
