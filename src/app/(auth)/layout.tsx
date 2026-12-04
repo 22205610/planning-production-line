@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <aside className="relative hidden overflow-hidden bg-sidebar text-sidebar-foreground lg:flex lg:flex-col">
         <div className="bg-grid absolute inset-0" aria-hidden="true" />
         <div className="relative flex flex-1 flex-col justify-between gap-10 p-10 xl:p-14">
-          <Link href="/" className="w-fit rounded-md focus-visible:outline-2 focus-visible:outline-sidebar-ring">
+          <Link href="/" className="group/logo -mx-1.5 w-fit rounded-lg px-1.5 py-1 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-sidebar-ring">
             <Logo tone="inverted" subtitle />
           </Link>
 
@@ -102,7 +102,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       <main className="flex flex-col">
         <div className="flex items-center justify-between px-4 py-4 sm:px-8">
-          <Link href="/" className="rounded-md lg:invisible">
+          <Link href="/" className="group/logo rounded-lg px-1 py-0.5 transition-colors hover:bg-muted lg:invisible">
             <Logo />
           </Link>
           <ThemeToggle />

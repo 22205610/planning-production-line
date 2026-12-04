@@ -122,6 +122,8 @@ export type WorkspaceCounts = {
   bomItems: number;
   workStations: number;
   demandWeeks: number;
+  /** Products created by "Load sample factory" (their notes start with "Sample data"). */
+  sampleProducts: number;
 };
 
 export const getWorkspaceCounts = cache(async (): Promise<WorkspaceCounts> => {
@@ -132,13 +134,22 @@ export const getWorkspaceCounts = cache(async (): Promise<WorkspaceCounts> => {
     if (error) fail(table, error);
     return n ?? 0;
   };
-  const [products, bomItems, workStations, demandWeeks] = await Promise.all([
+  const sampleCount = async () => {
+    const { count: n, error } = await supabase
+      .from("products")
+      .select("*", { count: "exact", head: true })
+      .like("notes", "Sample data%");
+    if (error) fail("products", error);
+    return n ?? 0;
+  };
+  const [products, bomItems, workStations, demandWeeks, sampleProducts] = await Promise.all([
     count("products"),
     count("bom_items"),
     count("work_stations"),
     count("demand_history"),
+    sampleCount(),
   ]);
-  return { products, bomItems, workStations, demandWeeks };
+  return { products, bomItems, workStations, demandWeeks, sampleProducts };
 });
 
 /** Everything the planning pages need, loaded in parallel. */

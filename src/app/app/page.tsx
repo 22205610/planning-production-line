@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRightIcon, CheckIcon, LayoutDashboardIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, LayoutDashboardIcon, PlayIcon } from "lucide-react";
+import { RemoveSampleButton } from "@/components/app/remove-sample-button";
+import { Button } from "@/components/ui/button";
 import { LoadSampleButton } from "@/components/app/load-sample-button";
 import { getWorkspaceCounts, type WorkspaceCounts } from "@/lib/data/master-data";
 import { loadPlanningData } from "@/lib/data/planning";
@@ -108,7 +110,7 @@ async function Greeting() {
   return (
     <span>
       {first ? `Welcome, ${first}. ` : "Welcome. "}
-      Start by adding your master data; planning results appear here once it is in place.
+      Your planning overview appears here once products and demand are in place.
     </span>
   );
 }
@@ -134,12 +136,30 @@ function SetupSteps({ counts }: { counts: WorkspaceCounts | null }) {
       {empty ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft/50 px-4 py-3">
           <p className="text-sm">
-            <span className="font-medium">New here?</span>{" "}
+            <span className="font-medium">Your workspace is empty.</span>{" "}
             <span className="text-muted-foreground">
-              Load a sample office-furniture factory with 9 products, 3 work stations and a year of demand.
+              Add your own data with the four steps below, or load a sample office-furniture factory to try every page first.
             </span>
           </p>
-          <LoadSampleButton variant="default" />
+          <div className="flex flex-wrap gap-2">
+            <LoadSampleButton variant="default" />
+            <Button asChild variant="ghost" className="h-9">
+              <Link href="/demo">
+                <PlayIcon /> View the demo
+              </Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {counts && counts.sampleProducts > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info/30 bg-info/10 px-4 py-3">
+          <p className="text-sm">
+            <span className="font-medium">You are using the sample factory.</span>{" "}
+            <span className="text-muted-foreground">
+              Explore it as long as you like. When you are ready for your own factory, remove it; anything you added yourself is kept.
+            </span>
+          </p>
+          <RemoveSampleButton />
         </div>
       ) : null}
       <ol className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

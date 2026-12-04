@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CogIcon, LogOutIcon } from "lucide-react";
+import { CogIcon, LogOutIcon, PlayIcon } from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,11 @@ export function UserMenuClient({
         <DropdownMenuItem asChild>
           <Link href="/app/settings">
             <CogIcon /> Settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/demo">
+            <PlayIcon /> Open the demo
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

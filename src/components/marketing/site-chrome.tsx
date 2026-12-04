@@ -8,7 +8,7 @@ export function SiteHeader({ sections = true }: { sections?: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-card/85 backdrop-blur supports-[backdrop-filter]:bg-card/70">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="rounded-md" aria-label="LinePlan home">
+        <Link href="/" className="group/logo -mx-1.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-muted" aria-label="LinePlan home">
           <Logo />
         </Link>
         {sections ? (

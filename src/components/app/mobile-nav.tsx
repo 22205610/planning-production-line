@@ -25,7 +25,7 @@ export function MobileNav() {
         <SheetTitle className="sr-only">Navigation</SheetTitle>
         <SheetDescription className="sr-only">Move between LinePlan modules.</SheetDescription>
         <div className="px-4 py-4">
-          <Link href="/app" onClick={() => setOpen(false)}>
+          <Link href="/app" title="Go to dashboard" onClick={() => setOpen(false)} className="group/logo -mx-1.5 inline-block rounded-lg px-1.5 py-1 transition-colors hover:bg-sidebar-accent">
             <Logo tone="inverted" />
           </Link>
         </div>

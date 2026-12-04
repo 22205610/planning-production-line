@@ -22,7 +22,7 @@ import {
   workStationSchema,
 } from "@/lib/validation/master-data";
 import { isMonday } from "@/lib/dates";
-import { buildSampleWorkspace } from "@/lib/sample-data";
+import { buildSampleWorkspace, SAMPLE_WORK_STATIONS } from "@/lib/sample-data";
 
 /*
  * Server Actions for master data. Every action:
@@ -354,6 +354,45 @@ export async function loadSampleData(): Promise<ActionState> {
 
   refresh();
   return ok("Sample factory loaded: 9 products, 3 work stations and 52 weeks of demand.");
+}
+
+/**
+ * Removes only what "Load sample factory" created: products whose notes start with
+ * "Sample data" (with their BOM lines, routings, demand, stock movements and orders) and the
+ * sample work stations once nothing else uses them. The user's own data is kept.
+ */
+export async function removeSampleData(): Promise<ActionState> {
+  await requireUser();
+  const supabase = await createClient();
+  const { data: sample, error } = await supabase.from("products").select("id").like("notes", "Sample data%");
+  if (error) return { status: "error", message: dbErrorMessage(error) };
+  const ids = (sample ?? []).map((p) => p.id as string);
+  if (ids.length === 0) return { status: "error", message: "No sample data found in your workspace." };
+
+  // Orders block product deletion, so remove the orders for sample products first.
+  for (const table of ["production_orders", "products"] as const) {
+    const column = table === "products" ? "id" : "product_id";
+    const { error: delError } = await supabase.from(table).delete().in(column, ids);
+    if (delError) return { status: "error", message: dbErrorMessage(delError) };
+  }
+
+  const { data: stations } = await supabase
+    .from("work_stations")
+    .select("id")
+    .in("name", SAMPLE_WORK_STATIONS.map((s) => s.name));
+  for (const station of stations ?? []) {
+    const used = await Promise.all(
+      ["routings", "production_orders", "batches"].map((t) =>
+        supabase.from(t).select("*", { count: "exact", head: true }).eq("work_station_id", station.id),
+      ),
+    );
+    if (used.every((r) => (r.count ?? 0) === 0)) {
+      await supabase.from("work_stations").delete().eq("id", station.id);
+    }
+  }
+
+  refresh();
+  return ok("Sample factory removed. Anything you added yourself is unchanged.");
 }
 
 export async function clearWorkspace(confirmation: string): Promise<ActionState> {
