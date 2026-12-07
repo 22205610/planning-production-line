@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "next-themes";
 
 /*
@@ -46,7 +46,9 @@ function loadTurnstile(): Promise<TurnstileApi> {
 export function Captcha({ onToken, resetKey }: { onToken: (token: string) => void; resetKey?: unknown }) {
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
-  const tokenInput = useRef<HTMLInputElement>(null);
+  // Controlled by React: a hidden input's value is reset whenever React re-applies its
+  // default value, so the token must live in state, not be written into the DOM directly.
+  const [token, setTokenState] = useState("");
   const { resolvedTheme } = useTheme();
   const onTokenRef = useRef(onToken);
   useEffect(() => {
@@ -56,9 +58,9 @@ export function Captcha({ onToken, resetKey }: { onToken: (token: string) => voi
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY || !container.current) return;
     let cancelled = false;
-    const setToken = (token: string) => {
-      if (tokenInput.current) tokenInput.current.value = token;
-      onTokenRef.current(token);
+    const setToken = (value: string) => {
+      setTokenState(value);
+      onTokenRef.current(value);
     };
     loadTurnstile()
       .then((turnstile) => {
@@ -84,7 +86,7 @@ export function Captcha({ onToken, resetKey }: { onToken: (token: string) => voi
   useEffect(() => {
     if (resetKey === undefined || !widget.current || !window.turnstile) return;
     window.turnstile.reset(widget.current);
-    if (tokenInput.current) tokenInput.current.value = "";
+    setTokenState("");
     onTokenRef.current("");
   }, [resetKey]);
 
@@ -92,7 +94,7 @@ export function Captcha({ onToken, resetKey }: { onToken: (token: string) => voi
   return (
     <div className="grid gap-1">
       <div ref={container} className="min-h-[65px]" />
-      <input ref={tokenInput} type="hidden" name="captchaToken" defaultValue="" />
+      <input type="hidden" name="captchaToken" value={token} readOnly />
     </div>
   );
 }
