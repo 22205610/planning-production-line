@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MailCheckIcon } from "lucide-react";
 import { useActionState, useState } from "react";
 import { signUp, type FormState } from "../actions";
+import { Captcha, TURNSTILE_SITE_KEY } from "@/components/forms/captcha";
 import { Field } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { PasswordInput } from "@/components/forms/password-input";
@@ -16,6 +17,7 @@ const initial: FormState = { status: "idle" };
 
 export function RegisterForm() {
   const [state, action] = useActionState(signUp, initial);
+  const [captcha, setCaptcha] = useState("");
   const [password, setPassword] = useState("");
   const errors = state.fieldErrors ?? {};
 
@@ -121,7 +123,8 @@ export function RegisterForm() {
         />
       </Field>
 
-      <SubmitButton pendingText="Creating account…">Create account</SubmitButton>
+      <Captcha onToken={setCaptcha} resetKey={state} />
+      <SubmitButton pendingText="Creating account…" disabled={Boolean(TURNSTILE_SITE_KEY) && !captcha}>Create account</SubmitButton>
 
       <p className="text-center text-xs text-muted-foreground">
         Your data stays private to your account. Nobody else can see your products, plans or orders. See the{" "}

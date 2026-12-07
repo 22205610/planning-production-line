@@ -29,6 +29,12 @@ function firstErrors(error: z.ZodError): Partial<Record<string, string>> {
   return result;
 }
 
+/** Cloudflare Turnstile token from the form; undefined when CAPTCHA is not set up. */
+function captchaToken(formData: FormData): string | undefined {
+  const token = formData.get("captchaToken");
+  return typeof token === "string" && token ? token : undefined;
+}
+
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
@@ -58,6 +64,8 @@ function friendlyAuthError(code: string | undefined, message: string): string {
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "Too many attempts. Wait a few minutes, then try again.";
+    case "captcha_failed":
+      return "The human check did not pass or has expired. Complete it again, then retry.";
     case "same_password":
       return "Your new password must be different from the old one.";
     default:
@@ -73,7 +81,10 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { error } = await supabase.auth.signInWithPassword({
+    ...parsed.data,
+    options: { captchaToken: captchaToken(formData) },
+  });
   if (error) {
     return { status: "error", message: friendlyAuthError(error.code, error.message), values };
   }
@@ -104,6 +115,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     options: {
       data: { full_name: fullName, company: company || null },
       emailRedirectTo: `${await siteOrigin()}/auth/callback?next=/app`,
+      captchaToken: captchaToken(formData),
     },
   });
   if (error) {
@@ -133,11 +145,12 @@ export async function requestPasswordReset(
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${await siteOrigin()}/auth/callback?next=/reset-password`,
+    captchaToken: captchaToken(formData),
   });
 
   // Only rate limits are reported. Other outcomes get the same message,
   // so the form never reveals whether an email address has an account.
-  if (error && (error.code === "over_email_send_rate_limit" || error.status === 429)) {
+  if (error && (error.code === "over_email_send_rate_limit" || error.status === 429 || error.code === "captcha_failed")) {
     return { status: "error", message: friendlyAuthError(error.code, error.message), values };
   }
 

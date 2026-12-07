@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { MailIcon } from "lucide-react";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { requestPasswordReset, type FormState } from "../actions";
+import { Captcha, TURNSTILE_SITE_KEY } from "@/components/forms/captcha";
 import { Field } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -14,6 +15,7 @@ const initial: FormState = { status: "idle" };
 
 export function ForgotForm() {
   const [state, action] = useActionState(requestPasswordReset, initial);
+  const [captcha, setCaptcha] = useState("");
 
   if (state.status === "success") {
     return (
@@ -48,7 +50,8 @@ export function ForgotForm() {
           required
         />
       </Field>
-      <SubmitButton pendingText="Sending link…">Send reset link</SubmitButton>
+      <Captcha onToken={setCaptcha} resetKey={state} />
+      <SubmitButton pendingText="Sending link…" disabled={Boolean(TURNSTILE_SITE_KEY) && !captcha}>Send reset link</SubmitButton>
     </form>
   );
 }

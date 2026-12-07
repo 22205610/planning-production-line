@@ -9,15 +9,18 @@ export function SubmitButton({
   children,
   pendingText,
   className,
+  disabled = false,
 }: {
   children: React.ReactNode;
   pendingText: string;
   className?: string;
+  /** Extra condition, e.g. the human check has not passed yet. */
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" size="lg" className={cn("h-10 w-full", className)} disabled={pending} aria-disabled={pending}>
+    <Button type="submit" size="lg" className={cn("h-10 w-full", className)} disabled={pending || disabled} aria-disabled={pending || disabled}>
       {pending ? (
         <>
           <Loader2Icon className="animate-spin" /> {pendingText}

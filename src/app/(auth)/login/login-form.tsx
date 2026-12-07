@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { signIn, type FormState } from "../actions";
+import { Captcha, TURNSTILE_SITE_KEY } from "@/components/forms/captcha";
 import { Field } from "@/components/forms/field";
 import { FormMessage } from "@/components/forms/form-message";
 import { PasswordInput } from "@/components/forms/password-input";
@@ -15,6 +16,7 @@ const initial: FormState = { status: "idle" };
 export function LoginForm() {
   const params = useSearchParams();
   const [state, action] = useActionState(signIn, initial);
+  const [captcha, setCaptcha] = useState("");
   const linkError = params.get("error") === "link";
   const passwordUpdated = params.get("password") === "updated";
 
@@ -77,7 +79,8 @@ export function LoginForm() {
         />
       </Field>
 
-      <SubmitButton pendingText="Signing in…">Sign in</SubmitButton>
+      <Captcha onToken={setCaptcha} resetKey={state} />
+      <SubmitButton pendingText="Signing in…" disabled={Boolean(TURNSTILE_SITE_KEY) && !captcha}>Sign in</SubmitButton>
     </form>
   );
 }
