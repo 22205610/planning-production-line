@@ -88,8 +88,12 @@ export async function saveProductionOrder(_prev: ActionState, formData: FormData
   return ok(id.data ? `Saved ${values.order_no}.` : `Created ${values.order_no}.`);
 }
 
+const validId = (id: unknown) => z.uuid().safeParse(id).success;
+const notFound: ActionState = { status: "error", message: "That record could not be found." };
+
 export async function deleteProductionOrder(id: string): Promise<ActionState> {
   await requireUser();
+  if (!validId(id)) return notFound;
   const supabase = await createClient();
   const { error, count } = await supabase.from("production_orders").delete({ count: "exact" }).eq("id", id);
   if (error) return { status: "error", message: dbErrorMessage(error) };
@@ -188,6 +192,7 @@ export async function saveBatch(_prev: ActionState, formData: FormData): Promise
 
 export async function deleteBatch(id: string): Promise<ActionState> {
   await requireUser();
+  if (!validId(id)) return notFound;
   const supabase = await createClient();
   const { error, count } = await supabase.from("batches").delete({ count: "exact" }).eq("id", id);
   if (error) return { status: "error", message: dbErrorMessage(error) };
@@ -213,6 +218,7 @@ export async function saveInventoryTransaction(_prev: ActionState, formData: For
 
 export async function deleteInventoryTransaction(id: string): Promise<ActionState> {
   await requireUser();
+  if (!validId(id)) return notFound;
   const supabase = await createClient();
   const { error, count } = await supabase.from("inventory_transactions").delete({ count: "exact" }).eq("id", id);
   if (error) return { status: "error", message: dbErrorMessage(error) };
@@ -234,6 +240,7 @@ export async function saveReservation(_prev: ActionState, formData: FormData): P
 
 export async function setReservationReleased(id: string, released: boolean): Promise<ActionState> {
   await requireUser();
+  if (!validId(id) || typeof released !== "boolean") return notFound;
   const supabase = await createClient();
   const { error } = await supabase.from("reservations").update({ released }).eq("id", id).select("id").single();
   if (error) return { status: "error", message: dbErrorMessage(error) };
