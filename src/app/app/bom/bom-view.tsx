@@ -65,8 +65,29 @@ export function BomView({ products, bom, currency }: { products: Product[]; bom:
     const q = query.trim().toLowerCase();
     return !q || p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q);
   });
+  // Products that already contain the selected one (directly or further up) cannot be its components:
+  // that would make the BOM loop back on itself, which the database rejects.
+  const ancestors = new Set<string>();
+  if (selected) {
+    const stack = [selected.id];
+    while (stack.length) {
+      const id = stack.pop()!;
+      for (const l of bom) {
+        if (l.component_id === id && !ancestors.has(l.parent_id)) {
+          ancestors.add(l.parent_id);
+          stack.push(l.parent_id);
+        }
+      }
+    }
+  }
   const componentOptions = products
-    .filter((p) => selected && p.id !== selected.id && (lineDialog.line || !direct.some((l) => l.component_id === p.id)))
+    .filter(
+      (p) =>
+        selected &&
+        p.id !== selected.id &&
+        !ancestors.has(p.id) &&
+        (lineDialog.line || !direct.some((l) => l.component_id === p.id)),
+    )
     .map((p) => ({ value: p.id, label: `${p.code} · ${p.name}`, hint: PRODUCT_TYPE_LABEL[p.type] }));
 
   return (
@@ -128,7 +149,7 @@ export function BomView({ products, bom, currency }: { products: Product[]; bom:
           >
             {direct.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                No components yet. Add the parts and materials that go into one {selected.unit} of {selected.name}.
+                No components yet. Add the parts and materials needed to make one {selected.name}.
               </p>
             ) : (
               <Table className="min-w-[640px]">
@@ -183,7 +204,7 @@ export function BomView({ products, bom, currency }: { products: Product[]; bom:
           {structure.length > 0 ? (
             <SectionCard
               title="Full structure"
-              description={`Every level, with the quantity needed for one ${selected.unit} of ${selected.code}`}
+              description={`Every level, with the quantity needed to make one ${selected.code}`}
             >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-[13px]">
@@ -264,12 +285,29 @@ export function BomView({ products, bom, currency }: { products: Product[]; bom:
           open={lineDialog.open}
           onOpenChange={(open) => setLineDialog((s) => ({ ...s, open }))}
           title={lineDialog.line ? "Edit quantity" : `Add a component to ${selected.code}`}
-          description={`How many units of the component go into one ${selected.unit} of ${selected.name}.`}
+          description={`How many units of the component are needed to make one ${selected.name}.`}
           action={saveBomItem}
           submitLabel={lineDialog.line ? "Save" : "Add component"}
+          submitDisabled={!lineDialog.line && componentOptions.length === 0}
         >
           {(state) => {
             const e = state.fieldErrors ?? {};
+            if (!lineDialog.line && componentOptions.length === 0) {
+              return (
+                <div className="grid gap-3 rounded-lg border border-border bg-muted/40 p-4 text-sm">
+                  <p className="font-medium">There is nothing to add yet.</p>
+                  <p className="text-muted-foreground">
+                    A component must first exist as a product. Add the parts and raw materials of {selected.name} on the
+                    Products page, with the type Component or Raw material, then come back here.
+                  </p>
+                  <Button asChild variant="outline" className="h-9 justify-self-start">
+                    <Link href="/app/products">
+                      Go to Products <ArrowUpRightIcon />
+                    </Link>
+                  </Button>
+                </div>
+              );
+            }
             return (
               <div className="grid gap-4">
                 <input type="hidden" name="id" value={lineDialog.line?.id ?? ""} />

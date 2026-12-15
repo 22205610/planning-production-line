@@ -34,6 +34,7 @@ export function FormDialog({
   action,
   submitLabel,
   pendingLabel = "Saving…",
+  submitDisabled = false,
   className,
   children,
 }: {
@@ -44,6 +45,8 @@ export function FormDialog({
   action: Action;
   submitLabel: string;
   pendingLabel?: string;
+  /** Disable the submit button, for example when there is nothing to choose. */
+  submitDisabled?: boolean;
   className?: string;
   children: (state: ActionState) => ReactNode;
 }) {
@@ -57,6 +60,7 @@ export function FormDialog({
             action={action}
             submitLabel={submitLabel}
             pendingLabel={pendingLabel}
+            submitDisabled={submitDisabled}
             onDone={() => onOpenChange(false)}
           >
             {children}
@@ -73,6 +77,7 @@ function FormBody({
   action,
   submitLabel,
   pendingLabel,
+  submitDisabled,
   onDone,
   children,
 }: {
@@ -81,6 +86,7 @@ function FormBody({
   action: Action;
   submitLabel: string;
   pendingLabel: string;
+  submitDisabled: boolean;
   onDone: () => void;
   children: (state: ActionState) => ReactNode;
 }) {
@@ -123,7 +129,7 @@ function FormBody({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" className="h-9 min-w-28" disabled={pending}>
+        <Button type="submit" className="h-9 min-w-28" disabled={pending || submitDisabled}>
           {pending ? (
             <>
               <Loader2Icon className="animate-spin" /> {pendingLabel}
