@@ -6,8 +6,10 @@ import { isMonday, mondayOf, parseIsoDate, toIsoDate } from "@/lib/dates";
  *
  * Expected columns (any order, header names are matched loosely):
  *   product code | week start (any date in the week) | quantity
- * Dates may be real spreadsheet dates, YYYY-MM-DD, or DD.MM.YYYY / DD/MM/YYYY
- * (day first, as used in Cyprus and Europe). Any date is moved to the Monday of its week.
+ * Dates may be real spreadsheet dates, YYYY-MM-DD, or dates written with / . or -
+ * (2- or 4-digit year). Whether such dates are day first (Europe) or month first
+ * (US Excel, for example 1/15/24) is decided once for the whole column, see
+ * detectDateOrder. Any date is moved to the Monday of its week.
  */
 
 export type Cell = string | number | boolean | Date | null | undefined;
@@ -48,7 +50,47 @@ function fromExcelSerial(serial: number): Date | null {
   return new Date(Date.UTC(1899, 11, 30) + ms);
 }
 
-export function parseDateCell(cell: Cell): Date | null {
+/** Day first (15/01/2026) or month first (01/15/2026). */
+export type DateOrder = "dmy" | "mdy";
+
+const SHORT_DATE = /^(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})$/;
+
+function fromParts(year: string, month: number, day: number): Date | null {
+  const y = year.length === 2 ? 2000 + Number(year) : Number(year);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return parseIsoDate(`${y}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+}
+
+/**
+ * Decides whether the short dates in a column are day first or month first.
+ * A first number above 12 proves day first; a second number above 12 proves month first.
+ * If every date fits both ways (for example 1/8/2024), the order under which more dates
+ * fall on a Monday wins, because weekly demand is normally recorded on the week's Monday.
+ * Ties fall back to day first, the convention in Cyprus and Europe.
+ */
+export function detectDateOrder(cells: Cell[]): DateOrder {
+  let dayFirstProof = 0;
+  let monthFirstProof = 0;
+  let dmyMondays = 0;
+  let mdyMondays = 0;
+  for (const cell of cells) {
+    if (typeof cell !== "string") continue;
+    const m = SHORT_DATE.exec(cell.trim());
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    if (a > 12 && b <= 12) dayFirstProof++;
+    if (b > 12 && a <= 12) monthFirstProof++;
+    const dmy = fromParts(m[3], b, a);
+    const mdy = fromParts(m[3], a, b);
+    if (dmy && dmy.getUTCDay() === 1) dmyMondays++;
+    if (mdy && mdy.getUTCDay() === 1) mdyMondays++;
+  }
+  if (dayFirstProof !== monthFirstProof) return dayFirstProof > monthFirstProof ? "dmy" : "mdy";
+  return mdyMondays > dmyMondays ? "mdy" : "dmy";
+}
+
+export function parseDateCell(cell: Cell, order: DateOrder = "dmy"): Date | null {
   if (cell instanceof Date) {
     if (Number.isNaN(cell.getTime())) return null;
     return new Date(Date.UTC(cell.getUTCFullYear(), cell.getUTCMonth(), cell.getUTCDate()));
@@ -58,14 +100,19 @@ export function parseDateCell(cell: Cell): Date | null {
   const s = cell.trim();
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s);
   if (iso) return parseIsoDate(`${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`);
-  const dmy = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(s);
-  if (dmy) return parseIsoDate(`${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`);
+  const short = SHORT_DATE.exec(s);
+  if (short) {
+    const a = Number(short[1]);
+    const b = Number(short[2]);
+    return order === "dmy" ? fromParts(short[3], b, a) : fromParts(short[3], a, b);
+  }
   if (/^\d+(\.\d+)?$/.test(s)) return fromExcelSerial(Number(s));
   return null;
 }
 
 /**
- * Whole, non-negative quantity. Accepts "1200", "1 200" and "1,200" (comma thousands).
+ * Whole, non-negative quantity. Accepts "1200", "1 200", "1,200" (comma thousands)
+ * and whole numbers written with zero decimals such as "120.0" or "120,00".
  * "1.200" is rejected on purpose: it could mean 1.2 or 1200 depending on the country.
  */
 export function parseQuantityCell(cell: Cell): number | null {
@@ -73,6 +120,7 @@ export function parseQuantityCell(cell: Cell): number | null {
   if (typeof cell !== "string") return null;
   let s = cell.trim().replace(/\s/g, "");
   if (/^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, "");
+  s = s.replace(/^(\d+)[.,]0{1,2}$/, "$1");
   if (!/^\d+$/.test(s)) return null;
   const n = Number(s);
   return Number.isSafeInteger(n) ? n : null;
@@ -102,6 +150,7 @@ export function parseDemandRows(table: Cell[][], products: ImportProduct[]): Par
   const byCode = new Map(products.map((p) => [p.code.trim().toUpperCase(), p.id]));
   const seen = new Map<string, number>();
   const rows: ParsedRow[] = [];
+  const dateOrder = detectDateOrder(table.slice(headerIndex + 1).map((r) => r?.[col.week]));
 
   for (let i = headerIndex + 1; i < table.length; i++) {
     const raw = table[i] ?? [];
@@ -109,7 +158,7 @@ export function parseDemandRows(table: Cell[][], products: ImportProduct[]): Par
     const line = i + 1;
     const code = String(raw[col.code] ?? "").trim();
     const productId = byCode.get(code.toUpperCase()) ?? null;
-    const date = parseDateCell(raw[col.week]);
+    const date = parseDateCell(raw[col.week], dateOrder);
     const quantity = parseQuantityCell(raw[col.quantity]);
 
     let week: string | null = null;

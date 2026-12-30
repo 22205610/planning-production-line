@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDateCell, parseDemandRows, parseQuantityCell } from "@/lib/import/demand-import";
+import { detectDateOrder, parseDateCell, parseDemandRows, parseQuantityCell } from "@/lib/import/demand-import";
 
 const products = [
   { id: "p1", code: "OC-200" },
@@ -76,5 +76,36 @@ describe("demand import", () => {
     expect(parseQuantityCell("1.200")).toBeNull(); // ambiguous between countries
     expect(parseQuantityCell("12a")).toBeNull();
     expect(parseQuantityCell(0)).toBe(0);
+    expect(parseQuantityCell("120.0")).toBe(120); // whole number saved with decimals
+    expect(parseQuantityCell("120,00")).toBe(120);
+    expect(parseQuantityCell("1.000")).toBeNull(); // still ambiguous
+    expect(parseQuantityCell("120.5")).toBeNull();
+  });
+
+  it("detects day-first or month-first dates for the whole column", () => {
+    expect(detectDateOrder(["15/01/2026", "22/01/2026"])).toBe("dmy");
+    expect(detectDateOrder(["1/15/24", "1/22/24"])).toBe("mdy"); // US Excel CSV
+    // Every date fits both ways: the reading that gives Mondays wins.
+    expect(detectDateOrder(["1/1/2024", "1/8/2024"])).toBe("mdy"); // Jan 1 and Jan 8 2024 are Mondays
+    expect(detectDateOrder(["1/1/2024", "8/1/2024"])).toBe("dmy");
+    expect(detectDateOrder(["2026-01-05", 46027])).toBe("dmy"); // nothing ambiguous: default
+  });
+
+  it("imports a CSV saved by US Excel without moving weeks", () => {
+    const result = parseDemandRows(
+      [
+        ["product_code", "week_start", "quantity"],
+        ["OC-200", "1/1/24", "5"],
+        ["OC-200", "1/8/24", "160"],
+        ["OC-200", "1/15/24", "102.0"],
+      ],
+      products,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows.map((r) => r.error)).toEqual([null, null, null]);
+    expect(result.rows.map((r) => r.week)).toEqual(["2024-01-01", "2024-01-08", "2024-01-15"]);
+    expect(result.rows.map((r) => r.quantity)).toEqual([5, 160, 102]);
+    expect(result.rows.some((r) => r.movedToMonday)).toBe(false);
   });
 });
