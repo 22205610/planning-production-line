@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2Icon, DownloadIcon, FileSpreadsheetIcon, Loader2Icon, XCircleIcon } from "lucide-react";
+import { CheckCircle2Icon, DownloadIcon, FileSpreadsheetIcon, Loader2Icon, PackagePlusIcon, XCircleIcon } from "lucide-react";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/forms/form-message";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { importDemand } from "@/lib/actions/master-data";
+import { createProductsFromCodes, importDemand } from "@/lib/actions/master-data";
 import { weekLabel } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import { DEMAND_TEMPLATE_CSV, parseDemandRows, type Cell, type ParseResult } from "@/lib/import/demand-import";
@@ -46,6 +46,8 @@ export function ImportDemandDialog({
   existing: DemandPoint[];
 }) {
   const [result, setResult] = useState<ParseResult | null>(null);
+  const [table, setTable] = useState<Cell[][] | null>(null);
+  const [extraProducts, setExtraProducts] = useState<{ id: string; code: string }[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [pasted, setPasted] = useState("");
   const [reading, setReading] = useState(false);
@@ -57,12 +59,16 @@ export function ImportDemandDialog({
 
   const reset = () => {
     setResult(null);
+    setTable(null);
     setFileName(null);
     setPasted("");
     if (fileInput.current) fileInput.current.value = "";
   };
 
-  const handleTable = (table: Cell[][]) => setResult(parseDemandRows(table, products));
+  const handleTable = (next: Cell[][], known: { id: string; code: string }[] = [...products, ...extraProducts]) => {
+    setTable(next);
+    setResult(parseDemandRows(next, known));
+  };
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -81,6 +87,22 @@ export function ImportDemandDialog({
   const invalid = result?.ok ? result.rows.filter((r) => r.error) : [];
   const updates = valid.filter((r) => existingKeys.has(`${r.productId}|${r.week}`)).length;
   const moved = valid.filter((r) => r.movedToMonday).length;
+  const missingCodes = [...new Map(invalid.filter((r) => r.code && !r.productId).map((r) => [r.code.toUpperCase(), r.code])).values()];
+  const missingRows = invalid.filter((r) => r.code && !r.productId).length;
+
+  const createMissing = () =>
+    !blocked() &&
+    startTransition(async () => {
+      const response = await createProductsFromCodes(missingCodes);
+      if (response.status !== "success" || !response.products || !table) {
+        toast.error(response.message ?? "The products could not be created.");
+        return;
+      }
+      toast.success(response.message);
+      const known = [...products, ...extraProducts, ...response.products];
+      setExtraProducts((prev) => [...prev, ...response.products!]);
+      handleTable(table, known);
+    });
 
   const downloadTemplate = () => {
     const blob = new Blob([DEMAND_TEMPLATE_CSV], { type: "text/csv;charset=utf-8" });
@@ -200,6 +222,19 @@ export function ImportDemandDialog({
                 Columns: {result.columns.code} · {result.columns.week} · {result.columns.quantity}
               </span>
             </div>
+            {missingCodes.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-[13px]">
+                <p className="min-w-0 flex-1">
+                  {formatNumber(missingRows)} rows use {missingCodes.length} product code{missingCodes.length === 1 ? "" : "s"} that{" "}
+                  {missingCodes.length === 1 ? "does" : "do"} not exist yet: <span className="font-mono">{missingCodes.slice(0, 8).join(", ")}{missingCodes.length > 8 ? ", …" : ""}</span>.
+                  Create {missingCodes.length === 1 ? "it" : "them"} now and set the costs later on the Products page.
+                </p>
+                <Button variant="outline" className="h-9" onClick={createMissing} disabled={pending}>
+                  {pending ? <Loader2Icon className="animate-spin" /> : <PackagePlusIcon />}
+                  Create {missingCodes.length} missing product{missingCodes.length === 1 ? "" : "s"}
+                </Button>
+              </div>
+            ) : null}
             {moved > 0 ? (
               <p className="text-xs text-muted-foreground">
                 {formatNumber(moved)} dates were not Mondays and are saved as the Monday of their week.

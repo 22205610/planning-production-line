@@ -243,6 +243,44 @@ export async function importDemand(rows: unknown): Promise<ActionState> {
   return ok(`Imported ${parsed.data.length} weeks of demand.`);
 }
 
+const missingCodesSchema = z
+  .array(productSchema.shape.code)
+  .min(1, "There are no products to create.")
+  .max(500, "Create at most 500 products at a time.");
+
+/**
+ * Creates products that a demand file refers to but that do not exist yet.
+ * Only the code is known, so the name is the code and every cost, lead time and
+ * stock value starts at the database default of 0. The planner fills them in later.
+ */
+export async function createProductsFromCodes(
+  codes: unknown,
+): Promise<ActionState & { products?: { id: string; code: string }[] }> {
+  await requireUser();
+  const parsed = missingCodesSchema.safeParse(codes);
+  if (!parsed.success) {
+    return { status: "error", message: parsed.error.issues[0]?.message ?? "The product codes are not valid." };
+  }
+  const unique = [...new Map(parsed.data.map((c) => [c.toUpperCase(), c])).values()];
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .insert(unique.map((code) => ({ code, name: code, type: "finished" })))
+    .select("id, code");
+  if (error) {
+    return {
+      status: "error",
+      message: dbErrorMessage(error, { unique: "One of these product codes already exists. Refresh the page and try again." }),
+    };
+  }
+  refresh();
+  return {
+    ...ok(`Added ${unique.length} product${unique.length === 1 ? "" : "s"}. Their costs are 0 for now: set them on the Products page before planning.`),
+    products: data ?? [],
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Settings and profile
 
